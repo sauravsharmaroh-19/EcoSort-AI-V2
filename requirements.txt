@@ -1,0 +1,6 @@
+Flask>=3.1,<4
+gunicorn>=23,<24
+Pillow>=11,<13
+numpy==1.26.4
+opencv-python-headless==4.11.0.86
+ai-edge-litert==2.1.0

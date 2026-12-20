@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#153b2d">
+  <title>EcoSort AI V2 | Smart Waste Classification</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script defer src="{{ url_for('static', filename='app.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='advanced.js') }}"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="#scan" aria-label="EcoSort AI home"><span class="brand-symbol">♻</span><span>EcoSort<span class="brand-ai">AI</span><small>Smart waste classifier · V2</small></span></a>
+    <nav aria-label="Main navigation">
+      <button class="nav-link active" data-view="scan" type="button"><span class="nav-icon">◎</span> Scan waste</button>
+      <button class="nav-link" data-view="history" type="button"><span class="nav-icon">◷</span> Scan history</button>
+      <button class="nav-link" data-view="analytics" type="button"><span class="nav-icon">▥</span> Analytics</button>
+      <button class="nav-link" data-view="guide" type="button"><span class="nav-icon">▤</span> Waste guide</button>
+    </nav>
+    <div class="sidebar-foot"><div class="status-pip" id="sidebar-pip"></div><span id="sidebar-status">Checking model…</span></div>
+  </aside>
+  <main class="main">
+    <header class="topbar"><span class="eyebrow">EcoSort / Classifier</span><div class="privacy"><span class="privacy-dot"></span> Photos not retained</div></header>
+    <section id="view-scan" class="view">
+      <div class="hero"><div><p class="eyebrow green">Waste classification</p><h1>Sort smarter.<br>Waste less.</h1><p class="subtitle">Upload a clear photo of one waste item. EcoSort AI identifies its likely material and suggests a disposal route.</p></div><div class="hero-symbol" aria-hidden="true">♻</div></div>
+      <div class="model-notice" id="model-notice" role="status"><span class="notice-symbol">i</span><div><strong id="model-title">Checking AI model…</strong><p id="model-message">Please wait.</p></div><button id="refresh-model" type="button" class="text-btn">Check model</button></div>
+      <div class="stats">
+        <article class="stat"><div class="stat-label">Total scans <span class="stat-icon">◎</span></div><strong id="total-scans">0</strong><small>Saved classifications</small></article>
+        <article class="stat"><div class="stat-label">Waste categories <span class="stat-icon">▦</span></div><strong>{{ categories|length }}</strong><small>Material and review classes</small></article>
+        <article class="stat"><div class="stat-label">Average confidence <span class="stat-icon">↗</span></div><strong id="average-confidence">—</strong><small>Not measured accuracy</small></article>
+      </div>
+      <div class="section-title"><h2>New scan</h2><span>JPEG, PNG or WebP · Max 8 MB</span></div>
+      <div class="scan-grid">
+        <article class="panel upload-panel"><div class="panel-header"><h3>Upload image</h3><span class="panel-hint">One item per photo</span></div>
+          <input type="file" id="file-input" accept="image/jpeg,image/png,image/webp" class="visually-hidden">
+          <div class="drop-zone" id="drop-zone">
+            <div id="upload-empty" class="upload-empty"><div class="upload-icon" aria-hidden="true">↑</div><h4>Drop your image here</h4><p>or select a photo from your device</p><div class="upload-actions"><button class="secondary-btn" id="choose-file" type="button">Choose photo</button><button class="secondary-btn" id="open-camera" type="button">Use camera</button></div></div>
+            <div id="preview-wrap" class="preview-wrap" hidden><img id="image-preview" alt="Selected waste item"><button id="remove-file" class="remove-btn" type="button" aria-label="Remove image">×</button></div>
+          </div>
+          <div class="file-info" id="file-info" aria-live="polite">No image selected</div>
+          <button type="button" id="scan-btn" class="primary-btn" disabled><span id="scan-text">Classify waste</span><span aria-hidden="true">→</span></button>
+          <p id="upload-error" class="error-text" role="alert" hidden></p>
+        </article>
+        <article class="panel result-panel"><div class="panel-header"><h3>Classification result</h3><span id="result-tag" class="result-tag">Awaiting scan</span></div>
+          <div id="result-empty" class="result-empty"><div class="target"><span>◎</span></div><h4>No classification yet</h4><p>Your predicted category, confidence and disposal suggestion will appear here after a successful scan.</p></div>
+          <div id="result-content" hidden><div id="result-summary" class="result-summary"><span id="result-icon" class="category-icon">♻</span><div><small id="result-caption">Predicted material</small><h3 id="result-name">—</h3></div><div class="confidence"><strong id="result-confidence">—</strong><small>Confidence</small></div></div>
+          <div id="uncertain-note" class="uncertain-note" hidden>The model is uncertain. Do not use this prediction as a disposal decision. Check the item manually.</div>
+          <h4 class="score-label">Category confidence</h4><div id="score-list" class="score-list"></div><div class="disposal"><strong>Disposal guidance</strong><p id="disposal-tip"></p></div><p class="footnote">Confidence is not accuracy. Unsupported or mixed items may receive high scores.</p></div>
+        </article>
+      </div>
+      <div class="section-title category-title"><h2>Classification categories</h2><button class="text-btn" type="button" data-view="guide">View waste guide →</button></div>
+      <div class="categories">{% for key, cat in categories.items() %}<article class="category-card"><span class="category-icon {{ key }}">{{ cat.icon }}</span><div><h3>{{ cat.name }}</h3><p>{{ cat.examples }}</p></div></article>{% endfor %}</div>
+      <p class="footnote">AI predictions can be wrong. Other is a limited learned review class, not a universal unknown-object detector. Always follow local waste rules.</p>
+    </section>
+    <section id="view-history" class="view" hidden>
+      <div class="page-heading"><div><p class="eyebrow green">Scan history</p><h1>Past classifications</h1><p class="subtitle">Shared demo history may reset on restart. Original photos are not retained.</p></div><div class="upload-actions"><a class="secondary-btn" href="/api/history/export" id="export-csv" download>Export CSV</a><button class="secondary-btn danger" id="clear-history" type="button">Clear history</button></div></div>
+      <article class="panel history-panel"><div id="history-empty" class="result-empty"><div class="target"><span>◷</span></div><h4>No scans yet</h4><p>Successful classifications will appear here.</p><button class="secondary-btn" type="button" data-view="scan">Start a scan</button></div><div id="history-table-wrap" class="table-scroll" hidden><table><thead><tr><th>Material</th><th>Confidence</th><th>Status</th><th>Scanned</th></tr></thead><tbody id="history-tbody"></tbody></table><p class="footnote">Shows the latest 100 scans.</p></div></article>
+      <p id="history-error" class="error-text" role="alert" hidden></p>
+    </section>
+    <section id="view-analytics" class="view" hidden>
+      <div class="page-heading"><div><p class="eyebrow green">Analytics &amp; evaluation</p><h1>Performance overview</h1><p class="subtitle">Monitor demo scans and view the original Keras model evaluation.</p></div><button class="secondary-btn" id="refresh-analytics" type="button">Refresh</button></div>
+      <p id="analytics-error" class="error-text" role="alert" hidden></p>
+      <div class="stats analytics-stats">
+        <article class="stat"><div class="stat-label">Total scans</div><strong id="analytics-total">—</strong><small>All local predictions</small></article>
+        <article class="stat"><div class="stat-label">Needs review</div><strong id="analytics-review">—</strong><small>Low confidence or Other class</small></article>
+        <article class="stat"><div class="stat-label">Test accuracy</div><strong id="analytics-accuracy">—</strong><small>Original Keras evaluation</small></article>
+      </div>
+      <div class="analytics-grid">
+        <article class="panel"><div class="panel-header"><h3>Material distribution</h3><span class="panel-hint">Classified scans only</span></div><div id="material-bars" class="bar-list"></div><p class="footnote">Model predictions, not verified material counts.</p></article>
+        <article class="panel"><div class="panel-header"><h3>Recent scan activity</h3><span class="panel-hint">Last 7 UTC days</span></div><div id="activity-bars" class="activity-chart"></div><p class="footnote">Counts include scans needing review.</p></article>
+      </div>
+      <div class="section-title category-title"><h2>Model evaluation</h2><span>Computed from saved metadata</span></div>
+      <article class="panel" id="evaluation-empty"><div class="result-empty"><div class="target"><span>▥</span></div><h4>Evaluation not available</h4><p id="evaluation-message">Checking model metadata…</p></div></article>
+      <div id="evaluation-content" hidden>
+        <div class="stats analytics-stats">
+          <article class="stat"><div class="stat-label">Test photos</div><strong id="test-count">—</strong><small>Held-out dataset</small></article>
+          <article class="stat"><div class="stat-label">Correct predictions</div><strong id="correct-count">—</strong><small>From confusion matrix</small></article>
+          <article class="stat"><div class="stat-label">Macro F1 score</div><strong id="macro-f1">—</strong><small>Equal weight per class</small></article>
+        </div>
+        <div class="analytics-grid evaluation-grid">
+          <article class="panel"><div class="panel-header"><h3>Per-class metrics</h3></div><div class="table-scroll"><table class="metric-table"><thead><tr><th>Material</th><th>Precision</th><th>Recall</th><th>F1</th><th>Photos</th></tr></thead><tbody id="metrics-body"></tbody></table></div><p class="footnote">Precision: share of predictions that were correct. Recall: share of actual class items detected.</p></article>
+          <article class="panel"><div class="panel-header"><h3>Confusion matrix</h3></div><div class="matrix-scroll"><table class="matrix-table" id="confusion-table" aria-label="Confusion matrix"></table></div><p class="footnote">Rows = actual waste, columns = predicted waste. Highlighted diagonal = correct predictions.</p></article>
+        </div>
+        <p class="footnote">Test-set metrics are from the original Keras model and describe this dataset only. They do not measure accuracy on every real-world image.</p>
+      </div>
+    </section>
+    <section id="view-guide" class="view" hidden>
+      <div class="page-heading"><div><p class="eyebrow green">Waste guide</p><h1>Know what goes where.</h1><p class="subtitle">Material examples and general handling guidance. Local rules vary.</p></div></div>
+      <div class="guide-grid">{% for key, cat in categories.items() %}<article class="panel guide-card"><span class="category-icon {{ key }}">{{ cat.icon }}</span><h2>{{ cat.name }}</h2><p class="guide-example">{{ cat.examples }}</p><p>{{ cat.tip }}</p></article>{% endfor %}</div>
+      <article class="panel guide-note"><h3>Not sure about an item?</h3><p>Do not rely on photo classification alone for batteries, chemicals, electronic waste, sharp objects, medical waste or mixed materials. Seek the correct local disposal instructions.</p></article>
+    </section>
+  </main>
+  <dialog id="camera-dialog" class="camera-dialog" aria-labelledby="camera-title">
+    <div class="camera-header"><div><h2 id="camera-title">Capture waste photo</h2><p class="subtitle">Position one item in the frame.</p></div><button type="button" class="secondary-btn" id="close-camera">Close</button></div>
+    <div class="camera-preview"><video id="camera-video" autoplay playsinline muted></video><p id="camera-status" role="status">Requesting camera permission…</p></div>
+    <canvas id="capture-canvas" hidden></canvas>
+    <button type="button" class="primary-btn" id="capture-photo" disabled>Capture photo <span aria-hidden="true">◎</span></button>
+    <p class="footnote">No microphone access. The camera stops when you close this window. Only the selected photo is sent when you classify it.</p>
+  </dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
